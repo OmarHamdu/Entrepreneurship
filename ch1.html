@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chapter Quiz</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; color: #333; margin: 0; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .back-btn { display: inline-block; margin-bottom: 20px; color: #3498db; text-decoration: none; font-weight: bold; }
+        .back-btn:hover { text-decoration: underline; }
+        h1 { text-align: center; color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; margin-bottom: 30px; }
+        .question-block { margin-bottom: 25px; padding: 15px; border-radius: 8px; background-color: #fdfdfd; border: 1px solid #eee; }
+        .question-title { font-size: 1.1em; font-weight: bold; margin-bottom: 15px; color: #2c3e50; }
+        .options-list { list-style-type: none; padding: 0; }
+        .options-list li { margin-bottom: 10px; }
+        label { cursor: pointer; display: flex; align-items: center; padding: 8px; border-radius: 5px; transition: background 0.2s; }
+        label:hover { background-color: #f0f8ff; }
+        input[type="radio"] { margin-right: 10px; transform: scale(1.2); cursor: pointer; }
+        .btn-submit { display: block; width: 100%; padding: 15px; font-size: 1.2em; color: #fff; background-color: #3498db; border: none; border-radius: 5px; cursor: pointer; transition: background 0.3s; margin-top: 20px; }
+        .btn-submit:hover { background-color: #2980b9; }
+        #result-container { margin-top: 30px; padding: 20px; text-align: center; font-size: 1.5em; font-weight: bold; border-radius: 8px; display: none; }
+        .correct-answer { background-color: #d4edda !important; border-left: 5px solid #28a745; }
+        .wrong-answer { background-color: #f8d7da !important; border-left: 5px solid #dc3545; }
+        .section-title { background-color: #34495e; color: white; padding: 10px; border-radius: 5px; margin-top: 40px; }
+        .flashcard { background-color: #e8f4fd; border-left: 5px solid #3498db; padding: 15px; margin-bottom: 15px; border-radius: 5px; cursor: pointer; transition: background 0.3s; }
+        .flashcard:hover { background-color: #d6ebfc; }
+        .flashcard-q { font-weight: bold; font-size: 1.1em; color: #2c3e50; }
+        .flashcard-a { display: none; margin-top: 15px; padding-top: 15px; border-top: 1px dashed #bdc3c7; color: #34495e; line-height: 1.6; }
+        .click-hint { font-size: 0.8em; color: #7f8c8d; font-style: italic; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <a href="index.html" class="back-btn">⬅ Back to Home</a>
+    <h1>Quiz Module</h1>
+    
+    <div id="quiz-form">
+        <h2 class="section-title">Part 1: Multiple Choice</h2>
+        <div id="mcq-container"></div>
+
+        <h2 class="section-title">Part 2: True / False</h2>
+        <div id="tf-container"></div>
+
+        <button class="btn-submit" onclick="submitQuiz()">Submit Quiz & Get Score</button>
+    </div>
+
+    <div id="result-container"></div>
+
+    <div id="essay-section" style="display: none;">
+        <h2 class="section-title">Part 3: Essay Questions (Flashcards)</h2>
+        <div id="essay-container"></div>
+    </div>
+</div>
+
+<script src="chapter1.js"></script>
+<script>
+    function renderQuestions(questions, containerId, prefix) {
+        const container = document.getElementById(containerId);
+        if(!questions || questions.length === 0) {
+            container.innerHTML = "<p>No questions available in this section.</p>";
+            return;
+        }
+        questions.forEach((item, index) => {
+            let html = `<div class="question-block" id="block-${prefix}-${index}">
+                            <div class="question-title">${item.q}</div>
+                            <ul class="options-list">`;
+            item.options.forEach((opt, optIndex) => {
+                html += `<li><label><input type="radio" name="${prefix}-q${index}" value="${optIndex}"> ${opt}</label></li>`;
+            });
+            html += `</ul></div>`;
+            container.innerHTML += html;
+        });
+    }
+
+    function renderFlashcards() {
+        if(typeof essayQuestions !== 'undefined' && essayQuestions.length > 0) {
+            document.getElementById("essay-section").style.display = "block";
+            const container = document.getElementById("essay-container");
+            essayQuestions.forEach((item, index) => {
+                let html = `<div class="flashcard" onclick="toggleAnswer('essay-ans-${index}')">
+                                <div class="flashcard-q">${item.q}</div>
+                                <div class="click-hint">(Click to reveal answer)</div>
+                                <div class="flashcard-a" id="essay-ans-${index}">${item.a}</div>
+                            </div>`;
+                container.innerHTML += html;
+            });
+        }
+    }
+
+    function toggleAnswer(id) {
+        var answerDiv = document.getElementById(id);
+        answerDiv.style.display = (answerDiv.style.display === "block") ? "none" : "block";
+    }
+
+    setTimeout(() => {
+        if(typeof mcqQuestions !== 'undefined') renderQuestions(mcqQuestions, "mcq-container", "mcq");
+        if(typeof tfQuestions !== 'undefined') renderQuestions(tfQuestions, "tf-container", "tf");
+        renderFlashcards();
+    }, 100);
+
+    function submitQuiz() {
+        let score = 0;
+        let total = (typeof mcqQuestions !== 'undefined' ? mcqQuestions.length : 0) + 
+                    (typeof tfQuestions !== 'undefined' ? tfQuestions.length : 0);
+
+        function checkAnswers(questions, prefix) {
+            if(!questions) return;
+            questions.forEach((item, index) => {
+                let selected = document.querySelector(`input[name="${prefix}-q${index}"]:checked`);
+                let block = document.getElementById(`block-${prefix}-${index}`);
+                block.className = "question-block"; 
+
+                if (selected) {
+                    if (parseInt(selected.value) === item.ans) {
+                        score++;
+                        block.classList.add("correct-answer");
+                    } else {
+                        block.classList.add("wrong-answer");
+                        showHint(block, item.options[item.ans]);
+                    }
+                } else {
+                    block.classList.add("wrong-answer");
+                }
+            });
+        }
+
+        function showHint(block, correctText) {
+            if(block.children.length === 2) {
+                let hint = document.createElement("div");
+                hint.style.color = "#dc3545";
+                hint.style.marginTop = "10px";
+                hint.style.fontWeight = "bold";
+                hint.innerText = "Correct Answer: " + correctText;
+                block.appendChild(hint);
+            }
+        }
+
+        checkAnswers(mcqQuestions, "mcq");
+        checkAnswers(tfQuestions, "tf");
+
+        let resultContainer = document.getElementById("result-container");
+        resultContainer.style.display = "block";
+        let percentage = Math.round((score / total) * 100);
+        
+        if (percentage >= 85) {
+            resultContainer.style.backgroundColor = "#d4edda";
+            resultContainer.style.color = "#155724";
+            resultContainer.innerHTML = `Excellent! You scored ${score} out of ${total} (${percentage}%)`;
+        } else if (percentage >= 50) {
+            resultContainer.style.backgroundColor = "#fff3cd";
+            resultContainer.style.color = "#856404";
+            resultContainer.innerHTML = `Good job, but you can improve. You scored ${score} out of ${total} (${percentage}%)`;
+        } else {
+            resultContainer.style.backgroundColor = "#f8d7da";
+            resultContainer.style.color = "#721c24";
+            resultContainer.innerHTML = `Keep studying! You scored ${score} out of ${total} (${percentage}%)`;
+        }
+        
+        resultContainer.scrollIntoView({ behavior: 'smooth' });
+    }
+</script>
+
+</body>
+</html>
